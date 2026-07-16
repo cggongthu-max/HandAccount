@@ -23,6 +23,17 @@ class JournalViewModel: ObservableObject {
         }
     }
     
+    /// ✅ 统一排序逻辑：
+    /// 比较基准为“最后活跃时间”：如果有置顶时间则用置顶时间，否则用创建时间。
+    /// 降序排列（时间越晚越靠前）。
+    private var sortedEntries: [JournalEntry] {
+        entries.sorted { lhs, rhs in
+            let lhsTime = lhs.pinnedAt ?? lhs.createdAt
+            let rhsTime = rhs.pinnedAt ?? rhs.createdAt
+            return lhsTime > rhsTime
+        }
+    }
+    
     // MARK: - CRUD Operations
     
     func addEntry(_ entry: JournalEntry) {
@@ -122,6 +133,19 @@ class JournalViewModel: ObservableObject {
     
     var allTags: [String] {
         Array(Set(entries.flatMap { $0.tags })).sorted()
+    }
+    
+    // MARK: - ✅ Pin / Unpin
+    
+    func togglePin(_ entry: JournalEntry) {
+        if let index = entries.firstIndex(where: { $0.id == entry.id }) {
+            if entries[index].pinnedAt != nil {
+                entries[index].pinnedAt = nil // 取消置顶，恢复按创建时间排序
+            } else {
+                entries[index].pinnedAt = Date() // 置顶，记录当前时间
+            }
+        }
+        saveEntries()
     }
     
     // MARK: - Persistence

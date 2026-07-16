@@ -16,19 +16,17 @@ struct JournalListView: View {
     var body: some View {
         NavigationView {
             VStack(spacing: 0) {
-                // Search bar
                 searchBar
                 
-                // Tags filter
                 if !viewModel.allTags.isEmpty {
                     tagsFilter
                 }
                 
-                // Entry list
                 if displayedEntries.isEmpty {
                     emptyState
                 } else {
                     List {
+                        // ✅ 直接使用按时间流分组的数据
                         ForEach(groupedEntries, id: \.key) { date, entries in
                             Section(header: sectionHeader(for: date)) {
                                 ForEach(entries) { entry in
@@ -40,6 +38,17 @@ struct JournalListView: View {
                                     .listRowBackground(Color.white)
                                     .listRowSeparator(.hidden)
                                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                                    .swipeActions(edge: .leading) {
+                                        Button {
+                                            viewModel.togglePin(entry)
+                                        } label: {
+                                            Label(
+                                                entry.isPinned ? "取消置顶" : "置顶",
+                                                systemImage: entry.isPinned ? "pin.slash.fill" : "pin.fill"
+                                            )
+                                        }
+                                        .tint(entry.isPinned ? .gray : .orange)
+                                    }
                                 }
                                 .onDelete { offsets in
                                     for offset in offsets {
@@ -57,11 +66,8 @@ struct JournalListView: View {
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: {
-                        showEditor = true
-                    }) {
-                        Image(systemName: "plus")
-                            .font(.title3)
+                    Button(action: { showEditor = true }) {
+                        Image(systemName: "plus").font(.title3)
                     }
                 }
             }
@@ -82,11 +88,24 @@ struct JournalListView: View {
         return entries
     }
     
+    /// ✅ 核心分组逻辑：基于“最后活跃时间”分组
     private var groupedEntries: [(key: Date, value: [JournalEntry])] {
+        // 1. 按照“最后活跃时间”（置顶时间或创建时间）的日期进行分组
         let grouped = Dictionary(grouping: displayedEntries) { entry in
-            Calendar.current.startOfDay(for: entry.date)
+            let sortDate = entry.pinnedAt ?? entry.createdAt
+            return Calendar.current.startOfDay(for: sortDate)
         }
-        return grouped.sorted { $0.key > $1.key }
+        
+        // 2. 组内按“最后活跃时间”降序排序
+        let sortedGroups = grouped.map { (key, value) in
+            let sortedValue = value.sorted {
+                ($0.pinnedAt ?? $0.createdAt) > ($1.pinnedAt ?? $1.createdAt)
+            }
+            return (key: key, value: sortedValue)
+        }
+        
+        // 3. 分组按日期降序排序（今天、昨天、更早...）
+        return sortedGroups.sorted { $0.key > $1.key }
     }
     
     // MARK: - Subviews

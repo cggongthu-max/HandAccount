@@ -15,6 +15,11 @@ struct JournalDetailView: View {
     @State private var showEditor = false
     @State private var showDeleteAlert = false
     
+    /// ✅ 核心：实时从 ViewModel 获取最新数据，确保置顶/编辑状态即时刷新
+    private var currentEntry: JournalEntry {
+        viewModel.entries.first(where: { $0.id == entry.id }) ?? entry
+    }
+    
     var body: some View {
         NavigationView {
             ScrollView {
@@ -23,12 +28,12 @@ struct JournalDetailView: View {
                     headerSection
                     
                     // Stickers overlay
-                    if !entry.stickers.isEmpty {
+                    if !currentEntry.stickers.isEmpty {
                         stickersOverlay
                     }
                     
                     // Image
-                    if let imageData = entry.imageData, let uiImage = UIImage(data: imageData) {
+                    if let imageData = currentEntry.imageData, let uiImage = UIImage(data: imageData) {
                         Image(uiImage: uiImage)
                             .resizable()
                             .scaledToFill()
@@ -52,9 +57,24 @@ struct JournalDetailView: View {
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
+                        // ✅ 新增：置顶 / 取消置顶 按钮
+                        Button {
+                            withAnimation {
+                                viewModel.togglePin(currentEntry)
+                            }
+                        } label: {
+                            Label(
+                                currentEntry.isPinned ? "取消置顶" : "置顶",
+                                systemImage: currentEntry.isPinned ? "pin.slash.fill" : "pin.fill"
+                            )
+                        }
+                        
                         Button(action: { showEditor = true }) {
                             Label("编辑", systemImage: "pencil")
                         }
+                        
+                        Divider()
+                        
                         Button(role: .destructive, action: { showDeleteAlert = true }) {
                             Label("删除", systemImage: "trash")
                         }
@@ -64,13 +84,14 @@ struct JournalDetailView: View {
                     }
                 }
             }
+            // ✅ 传入 currentEntry，确保编辑的是最新状态
             .sheet(isPresented: $showEditor) {
-                JournalEditorView(entry: entry)
+                JournalEditorView(entry: currentEntry)
             }
             .alert("确认删除", isPresented: $showDeleteAlert) {
                 Button("取消", role: .cancel) { }
                 Button("删除", role: .destructive) {
-                    viewModel.deleteEntry(entry)
+                    viewModel.deleteEntry(currentEntry)
                     dismiss()
                 }
             } message: {
@@ -81,29 +102,45 @@ struct JournalDetailView: View {
     
     private var headerSection: some View {
         VStack(spacing: 16) {
+            // ✅ 新增：如果已置顶，在顶部显示一个显眼的状态标签
+            if currentEntry.isPinned {
+                HStack(spacing: 4) {
+                    Image(systemName: "pin.fill")
+                        .font(.caption2)
+                    Text("已置顶")
+                        .font(.caption2)
+                        .fontWeight(.medium)
+                }
+                .foregroundColor(.orange)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 4)
+                .background(Color.orange.opacity(0.12))
+                .cornerRadius(10)
+            }
+            
             // Date
-            Text(fullDateString(entry.date))
+            Text(fullDateString(currentEntry.date))
                 .font(.caption)
                 .foregroundColor(.secondary)
             
             // Mood & Weather
             HStack(spacing: 20) {
                 VStack(spacing: 4) {
-                    Text(entry.mood.emoji)
+                    Text(currentEntry.mood.emoji)
                         .font(.system(size: 50))
-                    Text(entry.mood.rawValue)
+                    Text(currentEntry.mood.rawValue)
                         .font(.caption)
                         .fontWeight(.medium)
-                        .foregroundColor(Color(hex: entry.mood.color))
+                        .foregroundColor(Color(hex: currentEntry.mood.color))
                 }
                 .padding(16)
-                .background(Color(hex: entry.mood.color).opacity(0.1))
+                .background(Color(hex: currentEntry.mood.color).opacity(0.1))
                 .cornerRadius(20)
                 
                 VStack(spacing: 4) {
-                    Text(entry.weather.emoji)
+                    Text(currentEntry.weather.emoji)
                         .font(.system(size: 50))
-                    Text(entry.weather.rawValue)
+                    Text(currentEntry.weather.rawValue)
                         .font(.caption)
                         .fontWeight(.medium)
                         .foregroundColor(.secondary)
@@ -114,8 +151,8 @@ struct JournalDetailView: View {
             }
             
             // Title
-            if !entry.title.isEmpty {
-                Text(entry.title)
+            if !currentEntry.title.isEmpty {
+                Text(currentEntry.title)
                     .font(.title2)
                     .fontWeight(.bold)
                     .multilineTextAlignment(.center)

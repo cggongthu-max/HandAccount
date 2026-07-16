@@ -20,6 +20,11 @@ struct JournalEntry: Identifiable, Codable {
     var imageData: Data?
     var createdAt: Date = Date()
     var updatedAt: Date = Date()
+
+    var pinnedAt: Date? = nil
+    var isPinned: Bool {
+        pinnedAt != nil
+    }
     
     init(
         date: Date = Date(),
@@ -29,7 +34,8 @@ struct JournalEntry: Identifiable, Codable {
         weather: Weather = .sunny,
         tags: [String] = [],
         stickers: [Sticker] = [],
-        imageData: Data? = nil
+        imageData: Data? = nil,
+        pinnedAt: Date? = nil
     ) {
         self.id = UUID()
         self.date = date
@@ -39,6 +45,7 @@ struct JournalEntry: Identifiable, Codable {
         self.weather = weather
         self.tags = tags
         self.stickers = stickers
+        self.pinnedAt = pinnedAt
         self.imageData = imageData
         self.createdAt = Date()
         self.updatedAt = Date()
