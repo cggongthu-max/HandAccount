@@ -43,7 +43,7 @@ struct JournalListView: View {
                                             viewModel.togglePin(entry)
                                         } label: {
                                             Label(
-                                                entry.isPinned ? "取消置顶" : "置顶",
+                                                entry.isPinned ? "取消顶" : "顶",
                                                 systemImage: entry.isPinned ? "pin.slash.fill" : "pin.fill"
                                             )
                                         }

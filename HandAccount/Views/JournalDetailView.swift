@@ -64,7 +64,7 @@ struct JournalDetailView: View {
                             }
                         } label: {
                             Label(
-                                currentEntry.isPinned ? "取消置顶" : "置顶",
+                                currentEntry.isPinned ? "取消顶" : "顶",
                                 systemImage: currentEntry.isPinned ? "pin.slash.fill" : "pin.fill"
                             )
                         }
@@ -102,22 +102,6 @@ struct JournalDetailView: View {
     
     private var headerSection: some View {
         VStack(spacing: 16) {
-            // ✅ 新增：如果已置顶，在顶部显示一个显眼的状态标签
-            if currentEntry.isPinned {
-                HStack(spacing: 4) {
-                    Image(systemName: "pin.fill")
-                        .font(.caption2)
-                    Text("已置顶")
-                        .font(.caption2)
-                        .fontWeight(.medium)
-                }
-                .foregroundColor(.orange)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 4)
-                .background(Color.orange.opacity(0.12))
-                .cornerRadius(10)
-            }
-            
             // Date
             Text(fullDateString(currentEntry.date))
                 .font(.caption)
