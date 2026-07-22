@@ -1,10 +1,3 @@
-//
-//  JournalListView.swift
-//  HandAccount
-//
-//  Created by chengguang-macmini on 2026/7/8.
-//
-
 import SwiftUI
 
 struct JournalListView: View {
@@ -26,35 +19,31 @@ struct JournalListView: View {
                     emptyState
                 } else {
                     List {
-                        // ✅ 直接使用按时间流分组的数据
-                        ForEach(groupedEntries, id: \.key) { date, entries in
-                            Section(header: sectionHeader(for: date)) {
-                                ForEach(entries) { entry in
-                                    Button(action: {
-                                        selectedEntry = entry
-                                    }) {
-                                        listRow(for: entry)
-                                    }
-                                    .listRowBackground(Color.white)
-                                    .listRowSeparator(.hidden)
-                                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                                    .swipeActions(edge: .leading) {
-                                        Button {
-                                            viewModel.togglePin(entry)
-                                        } label: {
-                                            Label(
-                                                entry.isPinned ? "取消顶" : "顶",
-                                                systemImage: entry.isPinned ? "pin.slash.fill" : "pin.fill"
-                                            )
-                                        }
-                                        .tint(entry.isPinned ? .gray : .orange)
-                                    }
+                        // ✅ 直接遍历排序后的扁平列表，去掉分组
+                        ForEach(sortedEntries) { entry in
+                            Button(action: {
+                                selectedEntry = entry
+                            }) {
+                                listRow(for: entry)
+                            }
+                            .listRowBackground(Color.white)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                            .swipeActions(edge: .leading) {
+                                Button {
+                                    viewModel.togglePin(entry)
+                                } label: {
+                                    Label(
+                                        entry.isPinned ? "取消顶" : "顶",
+                                        systemImage: entry.isPinned ? "pin.slash.fill" : "pin.fill"
+                                    )
                                 }
-                                .onDelete { offsets in
-                                    for offset in offsets {
-                                        viewModel.deleteEntry(entries[offset])
-                                    }
-                                }
+                                .tint(entry.isPinned ? .gray : .orange)
+                            }
+                        }
+                        .onDelete { offsets in
+                            for offset in offsets {
+                                viewModel.deleteEntry(sortedEntries[offset])
                             }
                         }
                     }
@@ -88,24 +77,11 @@ struct JournalListView: View {
         return entries
     }
     
-    /// ✅ 核心分组逻辑：基于“最后活跃时间”分组
-    private var groupedEntries: [(key: Date, value: [JournalEntry])] {
-        // 1. 按照“最后活跃时间”（置顶时间或创建时间）的日期进行分组
-        let grouped = Dictionary(grouping: displayedEntries) { entry in
-            let sortDate = entry.pinnedAt ?? entry.createdAt
-            return Calendar.current.startOfDay(for: sortDate)
+    /// ✅ 核心排序逻辑：去掉分组，直接按“最后活跃时间”降序排列
+    private var sortedEntries: [JournalEntry] {
+        displayedEntries.sorted {
+            ($0.pinnedAt ?? $0.createdAt) > ($1.pinnedAt ?? $1.createdAt)
         }
-        
-        // 2. 组内按“最后活跃时间”降序排序
-        let sortedGroups = grouped.map { (key, value) in
-            let sortedValue = value.sorted {
-                ($0.pinnedAt ?? $0.createdAt) > ($1.pinnedAt ?? $1.createdAt)
-            }
-            return (key: key, value: sortedValue)
-        }
-        
-        // 3. 分组按日期降序排序（今天、昨天、更早...）
-        return sortedGroups.sorted { $0.key > $1.key }
     }
     
     // MARK: - Subviews
@@ -165,24 +141,6 @@ struct JournalListView: View {
         }
     }
     
-    private func sectionHeader(for date: Date) -> some View {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
-        
-        if Calendar.current.isDateInToday(date) {
-            formatter.dateFormat = "M月d日 · 今天"
-        } else if Calendar.current.isDateInYesterday(date) {
-            formatter.dateFormat = "M月d日 · 昨天"
-        } else {
-            formatter.dateFormat = "M月d日 EEEE"
-        }
-        
-        return Text(formatter.string(from: date))
-            .font(.caption)
-            .fontWeight(.semibold)
-            .foregroundColor(.secondary)
-    }
-    
     private func listRow(for entry: JournalEntry) -> some View {
         HStack(spacing: 14) {
             // Mood + Weather column
@@ -196,39 +154,43 @@ struct JournalListView: View {
             
             // Content
             VStack(alignment: .leading, spacing: 6) {
+                // 标题字体 (18pt)，颜色黑色
                 Text(entry.title.isEmpty ? "无标题" : entry.title)
-                    .font(.subheadline)
+                    .font(.system(size: 18))
                     .fontWeight(.semibold)
-                    .foregroundColor(.primary)
+                    .foregroundColor(.black)
                     .lineLimit(1)
                 
+                // 内容字体 (16pt)，颜色黑色
                 Text(entry.content)
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                    .font(.system(size: 16))
+                    .foregroundColor(.black)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 
                 HStack(spacing: 6) {
-                    // Mood tag
+                    // ✅ Mood tag 字体调大两号 (10 -> 12)
                     Text(entry.mood.rawValue)
-                        .font(.system(size: 10))
+                        .font(.system(size: 12))
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
+                        .padding(.vertical, 3) // 微调垂直内边距以适应新字号
                         .background(Color(hex: entry.mood.color).opacity(0.15))
                         .foregroundColor(Color(hex: entry.mood.color))
                         .cornerRadius(8)
                     
+                    // ✅ 普通 tag 字体调大两号 (10 -> 12)
                     ForEach(entry.tags.prefix(2), id: \.self) { tag in
                         Text("#\(tag)")
-                            .font(.system(size: 10))
+                            .font(.system(size: 12))
                             .foregroundColor(.secondary)
                     }
                     
                     Spacer()
                     
-                    Text(timeString(entry.date))
-                        .font(.system(size: 10))
-                        .foregroundColor(.secondary.opacity(0.6))
+                    // ✅ 日期字体调大两号 (11 -> 13)，颜色黑色
+                    Text(dateString(entry.date))
+                        .font(.system(size: 13))
+                        .foregroundColor(.black)
                 }
             }
         }
@@ -265,9 +227,17 @@ struct JournalListView: View {
         }
     }
     
-    private func timeString(_ date: Date) -> String {
+    private func dateString(_ date: Date) -> String {
         let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: date)
+        formatter.locale = Locale(identifier: "zh_CN")
+        
+        if Calendar.current.isDateInToday(date) {
+            return "今天"
+        } else if Calendar.current.isDateInYesterday(date) {
+            return "昨天"
+        } else {
+            formatter.dateFormat = "M月d日"
+            return formatter.string(from: date)
+        }
     }
 }
